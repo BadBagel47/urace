@@ -48,7 +48,7 @@ describe('GameSimulation with crashcat physics', () => {
     expect(peakDrift).toBeGreaterThan(0.75);
 
     // Reset restores spawn position and clears speed
-    const resetSnap = sim.reset();
+    const resetSnap = sim.reset().player;
     expect(resetSnap.x).toBeCloseTo(HARBOR_GRID_MAP.spawn.x, 3);
     expect(resetSnap.z).toBeCloseTo(HARBOR_GRID_MAP.spawn.z, 3);
     expect(resetSnap.worldSpeed).toBeLessThan(0.05);

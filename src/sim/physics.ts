@@ -29,13 +29,15 @@ function ensureCrashcatRegistered(): void {
 
 export class CityPhysicsWorld {
   readonly world: World;
-  readonly vehicleBody: RigidBody;
+  vehicleBody: RigidBody;
   readonly objectLayerMoving: number;
   readonly objectLayerStatic: number;
+  private groundBody: RigidBody;
+  private readonly actorBodies = new Map<string, RigidBody>();
   private lastImpactSpeed = 0;
   private readonly contactListener: Listener;
 
-  constructor(map: CityMapData) {
+  constructor(map: CityMapData, playerRadius = 0.95, playerMass = 1000) {
     ensureCrashcatRegistered();
 
     const settings = createWorldSettings();
@@ -51,9 +53,8 @@ export class CityPhysicsWorld {
 
     this.world = createWorld(settings);
 
-    // Flat ground plane spanning the entire city plus outer margin
     const groundHalf = Math.max(map.width, map.depth) * map.cellSize * 0.65;
-    rigidBody.create(this.world, {
+    this.groundBody = rigidBody.create(this.world, {
       shape: box.create({ halfExtents: [groundHalf, 0.25, groundHalf] }),
       motionType: MotionType.STATIC,
       objectLayer: this.objectLayerStatic,
@@ -62,7 +63,6 @@ export class CityPhysicsWorld {
       restitution: 0.0,
     });
 
-    // Low-friction static wall colliders so cars slide cleanly off buildings
     for (const col of buildCityColliders(map)) {
       rigidBody.create(this.world, {
         shape: box.create({ halfExtents: [col.hx, col.hy, col.hz] }),
@@ -74,26 +74,18 @@ export class CityPhysicsWorld {
       });
     }
 
-    this.vehicleBody = rigidBody.create(this.world, {
-      shape: sphere.create({ radius: 0.95 }),
-      motionType: MotionType.DYNAMIC,
-      objectLayer: this.objectLayerMoving,
-      position: [map.spawn.x, map.spawn.y, map.spawn.z],
-      mass: 1000,
-      friction: 5.0,
-      restitution: 0.1,
-      linearDamping: 0.12,
-      angularDamping: 3.8,
-      gravityFactor: 1.5,
-      motionQuality: MotionQuality.LINEAR_CAST,
-      allowSleeping: false,
-    });
+    this.vehicleBody = this.createDynamicSphere(
+      map.spawn.x,
+      playerRadius,
+      map.spawn.z,
+      playerRadius,
+      playerMass,
+    );
 
     this.contactListener = {
       onContactAdded: (bodyA, bodyB, manifold) => {
         if (bodyA !== this.vehicleBody && bodyB !== this.vehicleBody) return;
 
-        // Ignore gentle ground floor normal contacts (normal ~ +/-Y)
         const ny = Math.abs(manifold.worldSpaceNormal[1]);
         if (ny > 0.75) return;
 
@@ -104,6 +96,77 @@ export class CityPhysicsWorld {
         }
       },
     };
+  }
+
+  private createDynamicSphere(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    mass: number,
+  ): RigidBody {
+    return rigidBody.create(this.world, {
+      shape: sphere.create({ radius }),
+      motionType: MotionType.DYNAMIC,
+      objectLayer: this.objectLayerMoving,
+      position: [x, y, z],
+      mass,
+      friction: 5.0,
+      restitution: 0.12,
+      linearDamping: 0.12,
+      angularDamping: 3.8,
+      gravityFactor: 1.5,
+      motionQuality: MotionQuality.LINEAR_CAST,
+      allowSleeping: false,
+    });
+  }
+
+  replacePlayerBody(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    mass: number,
+  ): void {
+    rigidBody.remove(this.world, this.vehicleBody);
+    this.vehicleBody = this.createDynamicSphere(x, y, z, radius, mass);
+    this.lastImpactSpeed = 0;
+  }
+
+  setGroundFriction(friction: number): void {
+    this.groundBody.friction = friction;
+  }
+
+  createActorBody(
+    id: string,
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    mass: number,
+  ): RigidBody {
+    const existing = this.actorBodies.get(id);
+    if (existing) {
+      rigidBody.remove(this.world, existing);
+    }
+    const body = this.createDynamicSphere(x, y, z, radius, mass);
+    this.actorBodies.set(id, body);
+    return body;
+  }
+
+  removeActorBody(id: string): void {
+    const body = this.actorBodies.get(id);
+    if (body) {
+      rigidBody.remove(this.world, body);
+      this.actorBodies.delete(id);
+    }
+  }
+
+  clearActorBodies(): void {
+    for (const body of this.actorBodies.values()) {
+      rigidBody.remove(this.world, body);
+    }
+    this.actorBodies.clear();
   }
 
   step(dt: number): void {
@@ -117,19 +180,32 @@ export class CityPhysicsWorld {
     return impact;
   }
 
-  setDriveAngularImpulse(rightX: number, rightZ: number, drive: number): void {
-    const ang = this.vehicleBody.motionProperties.angularVelocity;
-    rigidBody.setAngularVelocity(this.world, this.vehicleBody, [
+  setBodyDriveImpulse(
+    body: RigidBody,
+    rightX: number,
+    rightZ: number,
+    drive: number,
+  ): void {
+    const ang = body.motionProperties.angularVelocity;
+    rigidBody.setAngularVelocity(this.world, body, [
       ang[0] + rightX * drive,
       ang[1],
       ang[2] + rightZ * drive,
     ]);
   }
 
+  setDriveAngularImpulse(rightX: number, rightZ: number, drive: number): void {
+    this.setBodyDriveImpulse(this.vehicleBody, rightX, rightZ, drive);
+  }
+
+  resetBody(body: RigidBody, x: number, y: number, z: number): void {
+    rigidBody.setPosition(this.world, body, [x, y, z], true);
+    rigidBody.setLinearVelocity(this.world, body, [0, 0, 0]);
+    rigidBody.setAngularVelocity(this.world, body, [0, 0, 0]);
+  }
+
   resetVehicle(x: number, y: number, z: number): void {
-    rigidBody.setPosition(this.world, this.vehicleBody, [x, y, z], true);
-    rigidBody.setLinearVelocity(this.world, this.vehicleBody, [0, 0, 0]);
-    rigidBody.setAngularVelocity(this.world, this.vehicleBody, [0, 0, 0]);
+    this.resetBody(this.vehicleBody, x, y, z);
     this.lastImpactSpeed = 0;
   }
 

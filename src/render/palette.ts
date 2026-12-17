@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { PaintScheme } from '../sim/types.ts';
+import type { PaintScheme, SeasonPreset } from '../sim/types.ts';
 
 export const PAINT_SCHEMES: PaintScheme[] = [
   {
     id: 'crimson',
-    name: 'Crimson Coupe',
+    name: 'Crimson',
     primary: '#d93829',
     secondary: '#f2f0e8',
     bumpers: '#20242c',
@@ -58,64 +58,146 @@ export const PAINT_SCHEMES: PaintScheme[] = [
   },
 ];
 
+export const PAINT_SCHEME_BY_ID = new Map<string, PaintScheme>(
+  PAINT_SCHEMES.map((p) => [p.id, p]),
+);
+
 export const BUILDING_PALETTE = [
-  '#c95d47', // terracotta brick
-  '#d49b4b', // warm ochre
-  '#4d7c8a', // nordic slate blue
-  '#7c8d7a', // sage plaster
-  '#b89f86', // sandstone
-  '#636e7d', // steel grey
+  '#c95d47',
+  '#d49b4b',
+  '#4d7c8a',
+  '#7c8d7a',
+  '#b89f86',
+  '#636e7d',
 ] as const;
 
-export function createPixPalTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const swatches = [
-      '#242830',
-      '#39404d',
-      '#b8bec7',
-      '#dcd9d0',
-      '#d93829',
-      '#f2a922',
-      '#1b8a8f',
-      '#2659c9',
-      '#c95d47',
-      '#d49b4b',
-      '#4d7c8a',
-      '#7c8d7a',
-      '#b89f86',
-      '#5f8743',
-      '#2a8ca8',
-      '#ffe5a3',
-    ];
-    const cell = 32;
-    swatches.forEach((hex, idx) => {
-      const gx = idx % 4;
-      const gy = Math.floor(idx / 4);
-      ctx.fillStyle = hex;
-      ctx.fillRect(gx * cell, gy * cell, cell, cell);
-    });
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.needsUpdate = true;
-  return tex;
+export interface SeasonTheme {
+  id: SeasonPreset;
+  label: string;
+  skyColor: string;
+  fogColor: string;
+  fogNear: number;
+  fogFar: number;
+  sunColor: string;
+  sunIntensity: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
+  meadowColor: string;
+  parkLawnColor: string;
+  roadTint: string;
+  foliagePalette: [string, string, string];
+  windowColor: string;
+  windowEmissive: string;
+  windowEmissiveIntensity: number;
+  lampEmissiveIntensity: number;
+  snowCaps: boolean;
+  puddles: boolean;
 }
 
-export function createRoadGrainTexture(): THREE.CanvasTexture {
+export const SEASON_THEMES: Record<SeasonPreset, SeasonTheme> = {
+  summer: {
+    id: 'summer',
+    label: 'Summer',
+    skyColor: '#b6cae0',
+    fogColor: '#b6cae0',
+    fogNear: 48,
+    fogFar: 120,
+    sunColor: '#fff8eb',
+    sunIntensity: 3.0,
+    hemiSky: '#d6e6f7',
+    hemiGround: '#6c7c58',
+    hemiIntensity: 1.8,
+    meadowColor: '#5c8343',
+    parkLawnColor: '#5a9140',
+    roadTint: '#ffffff',
+    foliagePalette: ['#2e662b', '#448c38', '#68b24c'],
+    windowColor: '#27384d',
+    windowEmissive: '#3e536e',
+    windowEmissiveIntensity: 0.25,
+    lampEmissiveIntensity: 1.2,
+    snowCaps: false,
+    puddles: false,
+  },
+  autumn: {
+    id: 'autumn',
+    label: 'Autumn',
+    skyColor: '#c9b7a6',
+    fogColor: '#c9b7a6',
+    fogNear: 42,
+    fogFar: 108,
+    sunColor: '#ffd9b0',
+    sunIntensity: 2.35,
+    hemiSky: '#e8d7c5',
+    hemiGround: '#7a5d42',
+    hemiIntensity: 1.6,
+    meadowColor: '#7b7341',
+    parkLawnColor: '#8d7a3c',
+    roadTint: '#ced3db',
+    foliagePalette: ['#a63a24', '#d47426', '#ebb038'],
+    windowColor: '#2b3644',
+    windowEmissive: '#ffbe6b',
+    windowEmissiveIntensity: 0.75,
+    lampEmissiveIntensity: 2.4,
+    snowCaps: false,
+    puddles: true,
+  },
+  winter: {
+    id: 'winter',
+    label: 'Winter',
+    skyColor: '#d9e5f0',
+    fogColor: '#d9e5f0',
+    fogNear: 44,
+    fogFar: 110,
+    sunColor: '#f5f9ff',
+    sunIntensity: 2.55,
+    hemiSky: '#e8f2fc',
+    hemiGround: '#9aa8b8',
+    hemiIntensity: 2.0,
+    meadowColor: '#dce6ef',
+    parkLawnColor: '#e4edf5',
+    roadTint: '#d6dfe8',
+    foliagePalette: ['#3d5c52', '#70908a', '#dce8f0'],
+    windowColor: '#2a384a',
+    windowEmissive: '#ffd584',
+    windowEmissiveIntensity: 0.9,
+    lampEmissiveIntensity: 2.2,
+    snowCaps: true,
+    puddles: false,
+  },
+  night: {
+    id: 'night',
+    label: 'Night',
+    skyColor: '#131b2b',
+    fogColor: '#131b2b',
+    fogNear: 38,
+    fogFar: 102,
+    sunColor: '#7e9ed4',
+    sunIntensity: 1.05,
+    hemiSky: '#2e4166',
+    hemiGround: '#1a202c',
+    hemiIntensity: 0.95,
+    meadowColor: '#213328',
+    parkLawnColor: '#243d2b',
+    roadTint: '#adb8c7',
+    foliagePalette: ['#173021', '#22472f', '#316140'],
+    windowColor: '#1e2736',
+    windowEmissive: '#ffd27a',
+    windowEmissiveIntensity: 2.1,
+    lampEmissiveIntensity: 3.6,
+    snowCaps: false,
+    puddles: false,
+  },
+};
+
+export function createRoadGrainTexture(dark = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#282d36';
+    ctx.fillStyle = dark ? '#21262e' : '#282d36';
     ctx.fillRect(0, 0, 128, 128);
-    // Deterministic subtle aggregate speckle
     let seed = 1337;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;
@@ -170,7 +252,6 @@ export function createFoliageCutoutTexture(
       ctx.fill();
     }
 
-    // Crisp outer leaf tufts
     let seed = 4201;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;

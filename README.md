@@ -4,10 +4,14 @@ An angled top-down arcade city racing game built with Three.js, TypeScript, and 
 
 ## Features
 
-- **Slide-first arcade handling:** Decoupled rolling physics sphere with animated chassis pitch/roll, steering front wheels, handbrake powerslides, persistent dual-wheel drift marks, tire smoke, and procedural Web Audio engine/skid/impact sounds.
-- **Modular city district (`Harbor District`):** Grid-driven 10x10 city generating instanced 3D architecture, racing kerbs, tire barriers, waterfront canal, alpha-cutout park trees, `crashcat` wall colliders, and a road connectivity graph from a single map definition.
-- **See-through city blocks:** Camera-to-car screen-door dither cutaway shader keeps the car visible behind tall buildings.
-- **Responsive controls:** Keyboard, gamepad, and coarse-pointer touch controls.
+- **Slide-first arcade handling & 4 vehicles:** Choose between **Apex Coupe**, **245 Estate**, **Harbor Van**, and **Volt Bike** (with inward corner lean) across 6 paint liveries, persistent dual-wheel drift marks, tire smoke, and procedural Web Audio engine/skid/siren/impact sounds.
+- **Game modes:**
+  - **Free Drive:** Explore the 10x10 `Harbor District` with optional ambient city traffic and speed-trap police pursuits.
+  - **Circuit Race:** 3-lap race with 3-2-1 countdown, sequential checkpoints, live ranking against 3 AI rivals, and a best-lap holographic ghost.
+  - **Getaway:** Pick up a crew, shake pursuing police interceptors, and reach the safehouse.
+- **Seasons & time of day:** Switch live between **Summer**, **Autumn** (rain, falling leaves, puddles), **Winter** (snow, slippery traction), and **Night** (lit building windows, street lamps, and headlight cones).
+- **In-browser City Editor:** Paint tiles on the 10x10 grid, import/export validated JSON maps, and drive immediately.
+- **Replay Director:** Rewatch the last 30 seconds with slow-motion playback, timeline scrubbing, and **Broadcast**, **Isometric**, or **Chase** cameras.
 
 ## Controls
 
@@ -16,12 +20,13 @@ An angled top-down arcade city racing game built with Three.js, TypeScript, and 
 | `W` / `S` or `Up` / `Down` | Throttle & reverse |
 | `A` / `D` or `Left` / `Right` | Steer |
 | `Space` | Handbrake powerslide |
-| `Q` / `E` | Rotate camera 90° |
-| Scroll or `+` / `-` | Zoom camera |
-| `C` | Cycle car paint (6 liveries) |
+| `1` – `4` | Switch vehicle |
+| `T` / `C` | Cycle season / car paint |
+| `Q` / `E` & Scroll | Rotate 90° & zoom camera |
+| `V` | Toggle Replay Director |
+| `G` / `H` / `?` | Open Garage & Controls |
 | `R` | Reset to start |
 | `M` | Mute or unmute sound |
-| `H` / `?` | Toggle controls dialog |
 
 ## Development
 
@@ -38,4 +43,4 @@ npm test
 npm run build
 ```
 
-See [docs/plan.md](docs/plan.md) for the full architecture and roadmap.
+See [docs/plan.md](docs/plan.md) for architecture details.

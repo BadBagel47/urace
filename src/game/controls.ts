@@ -1,4 +1,5 @@
-import type { VehicleInput } from '../sim/types.ts';
+import type { VehicleInput, VehicleKind } from '../sim/types.ts';
+import { VEHICLE_ORDER } from '../sim/vehicles.ts';
 
 export interface ControlCallbacks {
   onReset: () => void;
@@ -6,8 +7,11 @@ export interface ControlCallbacks {
   onToggleMute: () => void;
   onRotateCamera: (steps: number) => void;
   onZoomCamera: (delta: number) => void;
-  onToggleHelp: () => void;
-  isHelpOpen: () => boolean;
+  onSelectVehicle: (kind: VehicleKind) => void;
+  onCycleSeason: () => void;
+  onToggleReplay: () => void;
+  onToggleGarage: () => void;
+  isModalOrReplayActive: () => boolean;
 }
 
 export class Controls {
@@ -37,7 +41,7 @@ export class Controls {
   };
 
   private handleWheel = (e: WheelEvent): void => {
-    if (this.callbacks.isHelpOpen()) return;
+    if (this.callbacks.isModalOrReplayActive()) return;
     e.preventDefault();
     const delta = Math.sign(e.deltaY) * 0.08;
     this.callbacks.onZoomCamera(delta);
@@ -47,16 +51,18 @@ export class Controls {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     const active = document.activeElement;
-    const isInteractiveFocus =
-      active instanceof HTMLButtonElement ||
+    const isTextEntry =
       active instanceof HTMLInputElement ||
       active instanceof HTMLTextAreaElement ||
       active instanceof HTMLSelectElement;
+    const isButtonFocus = active instanceof HTMLButtonElement;
 
-    if (this.callbacks.isHelpOpen()) {
-      if (e.code === 'KeyH' || e.key === '?') {
+    if (isTextEntry) return;
+
+    if (this.callbacks.isModalOrReplayActive()) {
+      if (!e.repeat && e.code === 'KeyV') {
         e.preventDefault();
-        this.callbacks.onToggleHelp();
+        this.callbacks.onToggleReplay();
       }
       return;
     }
@@ -66,7 +72,7 @@ export class Controls {
       e.code === 'ArrowDown' ||
       e.code === 'ArrowLeft' ||
       e.code === 'ArrowRight' ||
-      (e.code === 'Space' && !isInteractiveFocus)
+      (e.code === 'Space' && !isButtonFocus)
     ) {
       e.preventDefault();
     }
@@ -77,12 +83,22 @@ export class Controls {
       else if (e.code === 'KeyM') this.callbacks.onToggleMute();
       else if (e.code === 'KeyQ') this.callbacks.onRotateCamera(-1);
       else if (e.code === 'KeyE') this.callbacks.onRotateCamera(1);
+      else if (e.code === 'KeyT') this.callbacks.onCycleSeason();
+      else if (e.code === 'KeyV') this.callbacks.onToggleReplay();
+      else if (e.code === 'KeyG' || e.code === 'KeyH' || e.key === '?')
+        this.callbacks.onToggleGarage();
+      else if (e.code === 'Digit1')
+        this.callbacks.onSelectVehicle(VEHICLE_ORDER[0]);
+      else if (e.code === 'Digit2')
+        this.callbacks.onSelectVehicle(VEHICLE_ORDER[1]);
+      else if (e.code === 'Digit3')
+        this.callbacks.onSelectVehicle(VEHICLE_ORDER[2]);
+      else if (e.code === 'Digit4')
+        this.callbacks.onSelectVehicle(VEHICLE_ORDER[3]);
       else if (e.code === 'Equal' || e.code === 'NumpadAdd')
         this.callbacks.onZoomCamera(-0.1);
       else if (e.code === 'Minus' || e.code === 'NumpadSubtract')
         this.callbacks.onZoomCamera(0.1);
-      else if (e.code === 'KeyH' || e.key === '?')
-        this.callbacks.onToggleHelp();
     }
 
     this.keys.add(e.code);
@@ -93,7 +109,7 @@ export class Controls {
   };
 
   sample(): VehicleInput {
-    if (this.callbacks.isHelpOpen()) {
+    if (this.callbacks.isModalOrReplayActive()) {
       return {
         steer: 0,
         throttle: 0,
@@ -118,7 +134,6 @@ export class Controls {
     if (this.touchThrottle !== 0) throttle = this.touchThrottle;
     if (this.touchHandbrake) handbrake = true;
 
-    // Gamepad support (left stick + triggers + A/B handbrake)
     if (typeof navigator !== 'undefined' && navigator.getGamepads) {
       const pads = navigator.getGamepads();
       const pad = pads?.[0];

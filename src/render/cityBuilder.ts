@@ -1,15 +1,28 @@
 import * as THREE from 'three';
 import { getCellWorldCenter } from '../sim/cityMap.ts';
-import type { CityCell, CityMapData } from '../sim/types.ts';
+import type {
+  CityCell,
+  CityMapData,
+  SeasonPreset,
+  SpeedTrapZone,
+} from '../sim/types.ts';
 import {
   BUILDING_PALETTE,
   createFoliageCutoutTexture,
   createRoadGrainTexture,
+  SEASON_THEMES,
 } from './palette.ts';
 import { applySeeThroughShader, type SeeThroughUniforms } from './seeThrough.ts';
 
+interface BoxTransform {
+  pos: [number, number, number];
+  scale: [number, number, number];
+  rotY?: number;
+  color?: THREE.Color;
+}
+
 function addBoxInstance(
-  transforms: Array<{ pos: [number, number, number]; scale: [number, number, number]; rotY?: number; color?: THREE.Color }>,
+  transforms: BoxTransform[],
   x: number,
   y: number,
   z: number,
@@ -23,7 +36,7 @@ function addBoxInstance(
 }
 
 function createInstancedBoxes(
-  items: Array<{ pos: [number, number, number]; scale: [number, number, number]; rotY?: number; color?: THREE.Color }>,
+  items: BoxTransform[],
   material: THREE.Material,
   castShadow = true,
   receiveShadow = true,
@@ -51,46 +64,53 @@ function createInstancedBoxes(
   return mesh;
 }
 
+export interface BuiltCity {
+  group: THREE.Group;
+  dispose: () => void;
+}
+
 export function buildCityScene(
   map: CityMapData,
   seeThroughUniforms: SeeThroughUniforms,
-): THREE.Group {
+  season: SeasonPreset,
+  speedTraps: SpeedTrapZone[],
+): BuiltCity {
   const cityGroup = new THREE.Group();
+  const theme = SEASON_THEMES[season];
   const s = map.cellSize;
   const halfCell = s * 0.5;
+
+  const disposables: Array<{ dispose: () => void }> = [];
 
   const cellLookup = new Map<string, CityCell>();
   for (const c of map.cells) {
     cellLookup.set(`${c.gx},${c.gz}`, c);
   }
 
-  // Meadow ground base extending comfortably beyond map edges
   const groundSize = Math.max(map.width, map.depth) * s + 90;
-  const groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(groundSize, groundSize),
-    new THREE.MeshStandardMaterial({
-      color: '#5c8343',
-      roughness: 0.94,
-      metalness: 0.0,
-    }),
-  );
+  const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize);
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: theme.meadowColor,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.rotation.x = -Math.PI / 2;
   groundMesh.position.y = -0.02;
   groundMesh.receiveShadow = true;
   cityGroup.add(groundMesh);
+  disposables.push(groundGeo, groundMat);
 
-  // Materials
-  const roadTex = createRoadGrainTexture();
+  const roadTex = createRoadGrainTexture(season === 'night');
   const asphaltMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
+    color: theme.roadTint,
     map: roadTex,
-    roughness: 0.85,
-    metalness: 0.05,
+    roughness: season === 'autumn' ? 0.55 : season === 'winter' ? 0.68 : 0.85,
+    metalness: season === 'autumn' ? 0.14 : 0.05,
   });
   const whiteLineMat = new THREE.MeshStandardMaterial({
     color: '#f1f2ee',
     roughness: 0.7,
-    metalness: 0.0,
   });
   const kerbRedMat = new THREE.MeshStandardMaterial({
     color: '#d93829',
@@ -105,20 +125,30 @@ export function buildCityScene(
     roughness: 0.9,
   });
   const sidewalkMat = new THREE.MeshStandardMaterial({
-    color: '#b6bcc4',
+    color: season === 'winter' ? '#cbd4de' : '#b6bcc4',
     roughness: 0.88,
   });
   const plazaMat = new THREE.MeshStandardMaterial({
-    color: '#9c9589',
+    color: season === 'winter' ? '#b3bcc7' : '#9c9589',
     roughness: 0.86,
   });
   const waterMat = new THREE.MeshStandardMaterial({
-    color: '#2a8ca8',
-    roughness: 0.16,
+    color: season === 'winter' ? '#5897ab' : season === 'night' ? '#164559' : '#2a8ca8',
+    roughness: season === 'winter' ? 0.28 : 0.16,
     metalness: 0.35,
   });
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: '#3f5368',
+    roughness: 0.06,
+    metalness: 0.78,
+    transparent: true,
+    opacity: 0.75,
+  });
+  const snowCapMat = new THREE.MeshStandardMaterial({
+    color: '#eef5fc',
+    roughness: 0.88,
+  });
 
-  // See-through materials for tall structures & foliage
   const podiumMat = applySeeThroughShader(
     new THREE.MeshStandardMaterial({
       color: '#343944',
@@ -137,9 +167,9 @@ export function buildCityScene(
   );
   const windowMat = applySeeThroughShader(
     new THREE.MeshStandardMaterial({
-      color: '#27384d',
-      emissive: '#3e536e',
-      emissiveIntensity: 0.25,
+      color: theme.windowColor,
+      emissive: theme.windowEmissive,
+      emissiveIntensity: theme.windowEmissiveIntensity,
       roughness: 0.22,
       metalness: 0.65,
     }),
@@ -147,13 +177,13 @@ export function buildCityScene(
   );
   const roofMat = applySeeThroughShader(
     new THREE.MeshStandardMaterial({
-      color: '#6b727e',
+      color: theme.snowCaps ? '#dbe5f0' : '#6b727e',
       roughness: 0.86,
     }),
     seeThroughUniforms,
   );
 
-  const foliageTex = createFoliageCutoutTexture(['#2e662b', '#448c38', '#68b24c']);
+  const foliageTex = createFoliageCutoutTexture(theme.foliagePalette);
   const canopyMat = applySeeThroughShader(
     new THREE.MeshStandardMaterial({
       map: foliageTex,
@@ -179,26 +209,58 @@ export function buildCityScene(
   const lampBulbMat = new THREE.MeshStandardMaterial({
     color: '#fff1c9',
     emissive: '#ffd275',
-    emissiveIntensity: 1.5,
+    emissiveIntensity: theme.lampEmissiveIntensity,
     roughness: 0.3,
   });
+  const trapLensMat = new THREE.MeshStandardMaterial({
+    color: '#f7c438',
+    emissive: '#f59e0b',
+    emissiveIntensity: 1.8,
+  });
 
-  // Instance buckets
-  const roads: Parameters<typeof addBoxInstance>[0] = [];
-  const lines: Parameters<typeof addBoxInstance>[0] = [];
-  const kerbReds: Parameters<typeof addBoxInstance>[0] = [];
-  const kerbWhites: Parameters<typeof addBoxInstance>[0] = [];
-  const sidewalks: Parameters<typeof addBoxInstance>[0] = [];
-  const plazas: Parameters<typeof addBoxInstance>[0] = [];
-  const waters: Parameters<typeof addBoxInstance>[0] = [];
-  const podiums: Parameters<typeof addBoxInstance>[0] = [];
-  const facades: Parameters<typeof addBoxInstance>[0] = [];
-  const windows: Parameters<typeof addBoxInstance>[0] = [];
-  const roofs: Parameters<typeof addBoxInstance>[0] = [];
-  const trunks: Parameters<typeof addBoxInstance>[0] = [];
-  const benches: Parameters<typeof addBoxInstance>[0] = [];
-  const lampPosts: Parameters<typeof addBoxInstance>[0] = [];
-  const lampBulbs: Parameters<typeof addBoxInstance>[0] = [];
+  disposables.push(
+    roadTex,
+    asphaltMat,
+    whiteLineMat,
+    kerbRedMat,
+    kerbWhiteMat,
+    tireWallMat,
+    sidewalkMat,
+    plazaMat,
+    waterMat,
+    puddleMat,
+    snowCapMat,
+    podiumMat,
+    facadeMat,
+    windowMat,
+    roofMat,
+    foliageTex,
+    canopyMat,
+    trunkMat,
+    benchMat,
+    lampPostMat,
+    lampBulbMat,
+    trapLensMat,
+  );
+
+  const roads: BoxTransform[] = [];
+  const lines: BoxTransform[] = [];
+  const kerbReds: BoxTransform[] = [];
+  const kerbWhites: BoxTransform[] = [];
+  const sidewalks: BoxTransform[] = [];
+  const plazas: BoxTransform[] = [];
+  const waters: BoxTransform[] = [];
+  const puddles: BoxTransform[] = [];
+  const snowCaps: BoxTransform[] = [];
+  const podiums: BoxTransform[] = [];
+  const facades: BoxTransform[] = [];
+  const windows: BoxTransform[] = [];
+  const roofs: BoxTransform[] = [];
+  const trunks: BoxTransform[] = [];
+  const benches: BoxTransform[] = [];
+  const lampPosts: BoxTransform[] = [];
+  const lampBulbs: BoxTransform[] = [];
+  const trapLenses: BoxTransform[] = [];
   const tirePositions: Array<[number, number, number]> = [];
   const treePositions: Array<{ x: number; z: number; scale: number; rot: number }> = [];
 
@@ -207,7 +269,6 @@ export function buildCityScene(
 
     if (cell.type === 'water') {
       addBoxInstance(waters, x, -0.04, z, s + 0.04, 0.14, s + 0.04);
-      // Harbor seawall along south edge bordering roads
       const southNeighbor = cellLookup.get(`${cell.gx},${cell.gz + 1}`);
       if (southNeighbor && southNeighbor.type !== 'water') {
         addBoxInstance(sidewalks, x, 0.14, z + halfCell - 0.35, s, 0.32, 0.7);
@@ -221,7 +282,6 @@ export function buildCityScene(
 
     if (cell.type === 'plaza') {
       addBoxInstance(plazas, x, 0.02, z, s + 0.02, 0.08, s + 0.02);
-      // Corner bollards & lamps on plaza
       addBoxInstance(lampPosts, x - 3.6, 1.8, z - 3.6, 0.18, 3.6, 0.18);
       addBoxInstance(lampBulbs, x - 3.6, 3.65, z - 3.6, 0.42, 0.26, 0.42);
       continue;
@@ -229,7 +289,6 @@ export function buildCityScene(
 
     if (cell.type === 'park') {
       addBoxInstance(sidewalks, x, 0.08, z, s - 0.25, 0.2, s - 0.25);
-      // Inner green lawn inset inside park curb
       addBoxInstance(
         facades,
         x,
@@ -239,7 +298,7 @@ export function buildCityScene(
         0.04,
         s - 1.3,
         0,
-        new THREE.Color('#5a9140'),
+        new THREE.Color(theme.parkLawnColor),
       );
       const seed = (cell.gx * 31 + cell.gz * 17) % 5;
       treePositions.push({
@@ -270,10 +329,15 @@ export function buildCityScene(
         BUILDING_PALETTE[(cell.paletteIndex ?? 0) % BUILDING_PALETTE.length];
       const baseColor = new THREE.Color(colorHex);
 
-      // Podium ground floor
-      addBoxInstance(podiums, x, 0.22 + podiumH * 0.5, z, footprint + 0.15, podiumH, footprint + 0.15);
-
-      // Upper colored tower body
+      addBoxInstance(
+        podiums,
+        x,
+        0.22 + podiumH * 0.5,
+        z,
+        footprint + 0.15,
+        podiumH,
+        footprint + 0.15,
+      );
       addBoxInstance(
         facades,
         x,
@@ -286,32 +350,18 @@ export function buildCityScene(
         baseColor,
       );
 
-      // Window ribbon strips on each story
       for (let st = 0; st < stories; st++) {
         const wy = 0.22 + podiumH + st * 2.9 + 1.45;
-        addBoxInstance(
-          windows,
-          x,
-          wy,
-          z,
-          footprint + 0.12,
-          1.25,
-          footprint - 1.2,
-        );
-        addBoxInstance(
-          windows,
-          x,
-          wy,
-          z,
-          footprint - 1.2,
-          1.25,
-          footprint + 0.12,
-        );
+        addBoxInstance(windows, x, wy, z, footprint + 0.12, 1.25, footprint - 1.2);
+        addBoxInstance(windows, x, wy, z, footprint - 1.2, 1.25, footprint + 0.12);
       }
 
-      // Rooftop parapet & variant mechanical penthouse
       const roofY = 0.22 + totalH;
       addBoxInstance(roofs, x, roofY + 0.18, z, footprint + 0.2, 0.36, footprint + 0.2);
+
+      if (theme.snowCaps) {
+        addBoxInstance(snowCaps, x, roofY + 0.4, z, footprint - 0.2, 0.12, footprint - 0.2);
+      }
 
       const variant = cell.rooftopVariant ?? 0;
       if (variant === 0) {
@@ -327,6 +377,10 @@ export function buildCityScene(
     // Road tiles
     addBoxInstance(roads, x, 0.0, z, s + 0.04, 0.06, s + 0.04);
 
+    if (theme.puddles && (cell.gx + cell.gz) % 3 === 0) {
+      addBoxInstance(puddles, x + 1.2, 0.038, z - 0.8, 2.8, 0.014, 2.1, 0.25);
+    }
+
     if (cell.type === 'road-straight') {
       const isEW = cell.orientation === 90 || cell.orientation === 270;
       if (isEW) {
@@ -337,7 +391,6 @@ export function buildCityScene(
         addBoxInstance(lines, x, 0.035, z + 2.3, 0.24, 0.015, 2.4);
       }
     } else if (cell.type === 'road-finish') {
-      // Checkered start/finish line across road
       const squares = 8;
       const step = (s - 1.4) / squares;
       for (let row = 0; row < 2; row++) {
@@ -352,14 +405,12 @@ export function buildCityScene(
           }
         }
       }
-      // Side kerbs flanking finish straight
       for (let k = -2; k <= 2; k++) {
         const target = Math.abs(k) % 2 === 0 ? kerbReds : kerbWhites;
         addBoxInstance(target, x + k * 1.8, 0.07, z - halfCell + 0.22, 1.7, 0.12, 0.44);
         addBoxInstance(target, x + k * 1.8, 0.07, z + halfCell - 0.22, 1.7, 0.12, 0.44);
       }
     } else if (cell.type === 'road-cross' || cell.type === 'road-t') {
-      // Crosswalk zebra bars on approaches
       for (let b = -3; b <= 3; b += 2) {
         addBoxInstance(lines, x + b * 0.95, 0.035, z - halfCell + 0.85, 0.5, 0.015, 1.2);
         addBoxInstance(lines, x + b * 0.95, 0.035, z + halfCell - 0.85, 0.5, 0.015, 1.2);
@@ -367,7 +418,6 @@ export function buildCityScene(
       addBoxInstance(lampPosts, x - halfCell + 0.5, 2.0, z - halfCell + 0.5, 0.18, 4.0, 0.18);
       addBoxInstance(lampBulbs, x - halfCell + 0.5, 4.05, z - halfCell + 0.5, 0.42, 0.25, 0.42);
     } else if (cell.type === 'road-corner' && cell.kerb) {
-      // Outer red-and-white racing kerbs & tire stacks along outer edges of the 4 main corners
       const northOpen = cell.orientation === 180 || cell.orientation === 270;
       const southOpen = cell.orientation === 0 || cell.orientation === 90;
       const eastOpen = cell.orientation === 0 || cell.orientation === 270;
@@ -410,23 +460,44 @@ export function buildCityScene(
     }
   }
 
-  // Add trunk bases for every tree
+  // Speed trap roadside poles & amber radar boxes
+  for (const trap of speedTraps) {
+    const sideX = Math.cos(trap.yaw) * 4.55;
+    const sideZ = -Math.sin(trap.yaw) * 4.55;
+    addBoxInstance(lampPosts, trap.x + sideX, 1.6, trap.z + sideZ, 0.22, 3.2, 0.22);
+    addBoxInstance(kerbReds, trap.x + sideX, 2.3, trap.z + sideZ, 0.32, 0.5, 0.32);
+    addBoxInstance(trapLenses, trap.x + sideX, 3.1, trap.z + sideZ, 0.45, 0.45, 0.45, trap.yaw);
+  }
+
   for (const t of treePositions) {
-    addBoxInstance(trunks, t.x, 1.15 * t.scale, t.z, 0.42 * t.scale, 2.2 * t.scale, 0.42 * t.scale, t.rot);
+    addBoxInstance(
+      trunks,
+      t.x,
+      1.15 * t.scale,
+      t.z,
+      0.42 * t.scale,
+      2.2 * t.scale,
+      0.42 * t.scale,
+      t.rot,
+    );
   }
 
   const addInstanced = (
-    items: Parameters<typeof addBoxInstance>[0],
+    items: BoxTransform[],
     mat: THREE.Material,
     cast = true,
     receive = true,
   ) => {
     const mesh = createInstancedBoxes(items, mat, cast, receive);
-    if (mesh) cityGroup.add(mesh);
+    if (mesh) {
+      cityGroup.add(mesh);
+      disposables.push(mesh.geometry);
+    }
   };
 
   addInstanced(roads, asphaltMat, false, true);
   addInstanced(lines, whiteLineMat, false, true);
+  addInstanced(puddles, puddleMat, false, true);
   addInstanced(kerbReds, kerbRedMat, false, true);
   addInstanced(kerbWhites, kerbWhiteMat, false, true);
   addInstanced(sidewalks, sidewalkMat, false, true);
@@ -436,12 +507,13 @@ export function buildCityScene(
   addInstanced(facades, facadeMat, true, true);
   addInstanced(windows, windowMat, false, false);
   addInstanced(roofs, roofMat, true, true);
+  addInstanced(snowCaps, snowCapMat, false, true);
   addInstanced(trunks, trunkMat, true, true);
   addInstanced(benches, benchMat, true, true);
   addInstanced(lampPosts, lampPostMat, true, false);
   addInstanced(lampBulbs, lampBulbMat, false, false);
+  addInstanced(trapLenses, trapLensMat, false, false);
 
-  // Tire stacks on racing corners
   if (tirePositions.length > 0) {
     const tireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.52, 12);
     const tireMesh = new THREE.InstancedMesh(tireGeo, tireWallMat, tirePositions.length);
@@ -458,9 +530,9 @@ export function buildCityScene(
     }
     tireMesh.instanceMatrix.needsUpdate = true;
     cityGroup.add(tireMesh);
+    disposables.push(tireGeo);
   }
 
-  // Alpha-cutout crossed tree canopies (3 intersecting cards per tree)
   if (treePositions.length > 0) {
     const cardGeo = new THREE.PlaneGeometry(3.3, 3.3);
     const cardsPerTree = 3;
@@ -485,7 +557,15 @@ export function buildCityScene(
     }
     canopyMesh.instanceMatrix.needsUpdate = true;
     cityGroup.add(canopyMesh);
+    disposables.push(cardGeo);
   }
 
-  return cityGroup;
+  return {
+    group: cityGroup,
+    dispose: () => {
+      for (const d of disposables) {
+        d.dispose();
+      }
+    },
+  };
 }

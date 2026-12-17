@@ -6,6 +6,8 @@ export class GameAudio {
   private engineOscA: OscillatorNode | null = null;
   private engineOscB: OscillatorNode | null = null;
   private skidGain: GainNode | null = null;
+  private sirenOsc: OscillatorNode | null = null;
+  private sirenGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private muted = false;
@@ -29,7 +31,6 @@ export class GameAudio {
       master.connect(ctx.destination);
       this.masterGain = master;
 
-      // Dual-oscillator arcade engine synth
       const engineFilter = ctx.createBiquadFilter();
       engineFilter.type = 'lowpass';
       engineFilter.frequency.value = 340;
@@ -59,7 +60,6 @@ export class GameAudio {
       this.engineFilter = engineFilter;
       this.engineGain = engineGain;
 
-      // Shared white-noise buffer for tire screech and impacts
       const len = ctx.sampleRate * 2;
       const noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
@@ -84,11 +84,23 @@ export class GameAudio {
       skidFilter.connect(skidGain);
       skidGain.connect(master);
       skidSrc.start();
-
       this.skidGain = skidGain;
+
+      // Subtle two-tone distant police siren
+      const sirenOsc = ctx.createOscillator();
+      sirenOsc.type = 'triangle';
+      sirenOsc.frequency.value = 640;
+      const sirenGain = ctx.createGain();
+      sirenGain.gain.value = 0;
+      sirenOsc.connect(sirenGain);
+      sirenGain.connect(master);
+      sirenOsc.start();
+      this.sirenOsc = sirenOsc;
+      this.sirenGain = sirenGain;
+
       this.unlocked = true;
     } catch {
-      // AudioContext unavailable or blocked
+      // AudioContext unavailable
     }
   };
 
@@ -112,6 +124,7 @@ export class GameAudio {
     throttle: number,
     driftIntensity: number,
     impactSpeed: number,
+    sirenActive = false,
   ): void {
     if (!this.ctx || !this.unlocked) return;
     if (this.ctx.state === 'suspended') {
@@ -143,6 +156,16 @@ export class GameAudio {
           ? Math.min(0.18, (driftIntensity - 0.65) * 0.11)
           : 0;
       this.skidGain.gain.setTargetAtTime(skidLevel, now, 0.04);
+    }
+
+    if (this.sirenOsc && this.sirenGain) {
+      if (sirenActive && !this.muted) {
+        const hi = Math.floor(now * 2.4) % 2 === 0;
+        this.sirenOsc.frequency.setTargetAtTime(hi ? 780 : 590, now, 0.06);
+        this.sirenGain.gain.setTargetAtTime(0.032, now, 0.08);
+      } else {
+        this.sirenGain.gain.setTargetAtTime(0, now, 0.08);
+      }
     }
 
     if (impactSpeed > 2.2 && now - this.lastImpactAt > 0.18 && !this.muted) {
