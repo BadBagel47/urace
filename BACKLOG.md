@@ -6,10 +6,10 @@ IDs: B- (bug), F- (feature), D- (planning/design). Priority: High, Medium, Low.
 
 | ID | Type | Priority | Status | Description |
 |----|------|----------|--------|-------------|
-| F-004 | Feature | Medium | Open | City racing loop and arcade HUD: selectable city circuit with checkpoints, lap timer, ghost/best lap, AI opponent cars following lane waypoints, and mobile/accessibility-compliant race HUD. |
-| F-005 | Feature | Medium | Open | Vehicle roster, ambient traffic, and police chases: data-driven `VehicleSpec` roster (coupe, wagon, van, bike), lane-following city traffic, speed traps and police pursuit AI, plus optional getaway/delivery jobs. |
-| F-006 | Feature | Low | Open | Seasons, day/night lighting, and in-browser editor: summer/autumn/winter/night presets (puddles, falling leaves, snow, headlights/streetlights) and a live road/city/track editor with instant playtesting. |
-| F-007 | Feature | Low | Open | Online multiplayer/co-op and replays: compact snapshot protocol over WebSockets (e.g. Cloudflare Durable Objects) and broadcast/director replay playback built on the fixed-timestep simulation. |
+| F-004 | Feature | Medium | In progress (2026-12-16, main) | City racing loop and arcade HUD: selectable city circuit with checkpoints, lap timer, ghost/best lap, AI opponent cars following lane waypoints, and mobile/accessibility-compliant race HUD. |
+| F-005 | Feature | Medium | In progress (2026-12-16, main) | Vehicle roster, ambient traffic, and police chases: data-driven `VehicleSpec` roster (coupe, wagon, van, bike), lane-following city traffic, speed traps and police pursuit AI, plus optional getaway/delivery jobs. |
+| F-006 | Feature | Low | In progress (2026-12-16, main) | Seasons, day/night lighting, and in-browser editor: summer/autumn/winter/night presets (puddles, falling leaves, snow, headlights/streetlights) and a live road/city/track editor with instant playtesting. |
+| F-007 | Feature | Low | In progress (2026-12-16, main) | Online multiplayer/co-op and replays: compact snapshot protocol over WebSockets (e.g. Cloudflare Durable Objects) and broadcast/director replay playback built on the fixed-timestep simulation. |
 
 ## Proposed runs
 
