@@ -3,7 +3,7 @@
 Rules version: 1.18
 Inventory: 2026-12-16
 Project language: English (product text and README; decided 2026-12-16 in D-001).
-Publishing method: GitHub Pages via GitHub Actions from `main` (decided 2026-12-16 in D-002; awaiting user's one-time Pages activation in repository settings).
+Publishing method: GitHub Pages via GitHub Actions from `main` (decided 2026-12-16 in D-002; active at `https://badbagel47.github.io/urace/`).
 
 ## Current state
 
@@ -12,12 +12,12 @@ Publishing method: GitHub Pages via GitHub Actions from `main` (decided 2026-12-
   - **F-005:** 4 data-driven vehicles (`Apex Coupe`, `245 Estate`, `Harbor Van`, inward-leaning `Volt Bike`), ambient traffic, speed traps, BFS police pursuits with sirens and bust/escape meters, and Getaway pickup/safehouse mode.
   - **F-006:** Seasonal/time presets (`Summer`, `Autumn`, `Winter`, `Night`) with rain/leaves/snow particles, puddles, winter traction scaling, night windows/lamps/headlights, and the native `<dialog>` City Editor with validated JSON import/export.
   - **F-007 (partial):** 30-second `ReplayBuffer` with Broadcast/Isometric/Chase cameras, timeline scrubbing, and slow-motion playback, plus compact network snapshot protocol (`src/sim/protocol.ts`). Live online multiplayer awaits user decision **Q8** (`BadBagel47/network-kit` v0.22).
-  - Verified with `npm run typecheck`, `npm test` (10/10 Vitest tests across 3 files), `npm run build`, and headless browser checks across 1280x720 and 390x844 (0 console/shader/page errors). Not yet tested on a physical phone; live GitHub Pages site awaits user's one-time activation.
+  - Verified with `npm run typecheck`, `npm test` (10/10 Vitest tests across 3 files), `npm run build`, and headless browser checks across 1280x720 and 390x844 (0 console/shader/page errors). Not yet tested on a physical phone; GitHub Pages activated 2026-12-18.
 
 ## Next steps
 
 1. Get user answer on **Q8** (`F-007` live multiplayer via `BadBagel47/network-kit`) and go-ahead on `B-001` (Dependabot PR #1 dev-dependency update).
-2. User enables GitHub Pages (`Source: GitHub Actions`) and CodeQL default setup in repository settings; verify live site URL once active.
+2. User enables CodeQL default setup in repository settings and tests the live site on a physical phone.
 
 ## Documentation map
 
@@ -34,7 +34,7 @@ Publishing method: GitHub Pages via GitHub Actions from `main` (decided 2026-12-
 ## One-time actions
 
 - Done (verified 2026-12-16): Dependabot vulnerability alerts, Dependabot security updates, Secret scanning, and Push protection are all enabled.
-- Pending (user enables once): GitHub Pages (`Settings -> Pages -> Source: GitHub Actions`) at `https://github.com/BadBagel47/urace/settings/pages`.
+- Done (verified 2026-12-18): GitHub Pages enabled (`Settings -> Pages -> Source: GitHub Actions`) at `https://github.com/BadBagel47/urace/settings/pages`.
 - Pending (user enables once, now that code exists): CodeQL default setup at `https://github.com/BadBagel47/urace/settings/security_analysis` (required for public repos).
 
 ## Environment notes
